@@ -1,0 +1,40 @@
+name: Publish ASTRYX Music APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_url:
+        description: Signed URL of the APK artifact zip
+        required: true
+      tag:
+        description: Release tag
+        required: true
+        default: v2.9.1
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and extract APK
+        env:
+          ARTIFACT_URL: ${{ inputs.artifact_url }}
+        run: |
+          curl -fsSL -o artifact.zip "$ARTIFACT_URL"
+          unzip -o artifact.zip
+          APK="$(ls -1 *.apk | head -n 1)"
+          if [ -z "$APK" ]; then echo "No APK found"; exit 1; fi
+          ls -l "$APK"
+      - name: Upload APK to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          APK="$(ls -1 *.apk | head -n 1)"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --title "ASTRYX Music $TAG" \
+              --notes "ASTRYX Music $TAG debug APK. Based on SimpMusic (GPL-3.0)."
+          fi
+          gh release upload "$TAG" "$APK" --clobber
