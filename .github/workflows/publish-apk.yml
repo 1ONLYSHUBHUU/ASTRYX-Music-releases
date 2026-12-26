@@ -7,9 +7,14 @@ on:
         description: Signed URL of the APK artifact zip
         required: true
       tag:
-        description: Release tag
+        description: Release tag (must equal "v" + version_name)
         required: true
-        default: v2.9.1
+      version_name:
+        description: App versionName from gradle/libs.versions.toml
+        required: true
+      version_code:
+        description: App versionCode from gradle/libs.versions.toml
+        required: true
 
 permissions:
   contents: write
@@ -20,6 +25,20 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
     steps:
+      - name: Verify tag equals versionName
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          if [ "$TAG" != "v${VERSION_NAME}" ]; then
+            echo "::error::Release tag '$TAG' does not match versionName '$VERSION_NAME' (expected 'v$VERSION_NAME')"
+            exit 1
+          fi
+          if ! echo "$VERSION_CODE" | grep -qE '^[0-9]+$'; then
+            echo "::error::version_code must be a number"
+            exit 1
+          fi
       - name: Download and extract APK
         env:
           ARTIFACT_URL: ${{ inputs.artifact_url }}
@@ -33,10 +52,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           APK="$(ls -1 *.apk | head -n 1)"
+          NOTES="$(printf 'ASTRYX Music %s debug APK.\nversionName: %s\nversionCode: %s\nBased on SimpMusic (GPL-3.0).' "$TAG" "$VERSION_NAME" "$VERSION_CODE")"
           if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" --title "ASTRYX Music $TAG" \
-              --notes "ASTRYX Music $TAG debug APK. Based on SimpMusic (GPL-3.0)."
+            gh release create "$TAG" --title "ASTRYX Music $TAG" --notes "$NOTES"
+          else
+            gh release edit "$TAG" --title "ASTRYX Music $TAG" --notes "$NOTES"
           fi
           gh release upload "$TAG" "$APK" --clobber
