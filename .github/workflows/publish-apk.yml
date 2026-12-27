@@ -15,6 +15,10 @@ on:
       version_code:
         description: App versionCode from gradle/libs.versions.toml
         required: true
+      changelog:
+        description: What's new lines shown in the release notes and in-app update dialog
+        required: false
+        default: Bug fixes and performance improvements.
 
 permissions:
   contents: write
@@ -54,9 +58,10 @@ jobs:
           TAG: ${{ inputs.tag }}
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
+          CHANGELOG: ${{ inputs.changelog }}
         run: |
           APK="$(ls -1 *.apk | head -n 1)"
-          NOTES="$(printf 'ASTRYX Music %s debug APK.\nversionName: %s\nversionCode: %s\nBased on SimpMusic (GPL-3.0).' "$TAG" "$VERSION_NAME" "$VERSION_CODE")"
+          NOTES="$(printf 'ASTRYX Music %s debug APK.\nversionName: %s\nversionCode: %s\n\nWhats new:\n%s' "$TAG" "$VERSION_NAME" "$VERSION_CODE" "$CHANGELOG")"
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             gh release create "$TAG" --title "ASTRYX Music $TAG" --notes "$NOTES"
           else
